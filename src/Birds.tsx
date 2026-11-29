@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { setObstacles } from "./dodge";
 
 /* Four wingbeat poses drawn on the DC-1, traced and bottom-centre aligned so
@@ -61,7 +61,8 @@ export function Birds() {
     []
   );
 
-  useEffect(() => {
+  // placed before paint, otherwise the flock starts piled in the corner
+  useLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
     const els = Array.from(root.children) as HTMLElement[];

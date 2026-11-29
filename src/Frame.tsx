@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { attachDodgeText, detachDodgeText, setObstacles } from "./dodge";
 import { drawRectD } from "./sketch";
@@ -29,9 +29,11 @@ function SketchBorder({
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
-  useEffect(() => {
+  // measured before paint, otherwise the first frame is a bare square card
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    setSize({ w: el.clientWidth, h: el.clientHeight });
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ w: width, h: height });
@@ -55,6 +57,73 @@ function SketchBorder({
         </svg>
       )}
     </div>
+  );
+}
+
+const CELL = 14;
+const DISSOLVE_MS = 700;
+const INK = "#111113";
+
+/* The beetle behind a black sheet that breaks up cell by cell once it has
+   loaded. The canvas holds one pixel per cell and is scaled up unsmoothed. */
+function Beetle() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [done, setDone] = useState(false);
+
+  // filled before paint, otherwise the beetle's blank page shows through
+  useLayoutEffect(() => {
+    const cv = ref.current;
+    const box = cv?.parentElement;
+    if (!cv || !box) return;
+    cv.width = Math.ceil(box.clientWidth / CELL);
+    cv.height = Math.ceil(box.clientHeight / CELL);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }, []);
+
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!loaded || !cv || !ctx) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDone(true);
+      return;
+    }
+    const cells = Array.from({ length: cv.width * cv.height }, (_, i) => i);
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    let cleared = 0;
+    let id = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const upTo = Math.min(1, (now - t0) / DISSOLVE_MS) * cells.length;
+      for (; cleared < upTo; cleared++) {
+        const c = cells[cleared];
+        ctx.clearRect(c % cv.width, Math.floor(c / cv.width), 1, 1);
+      }
+      if (cleared < cells.length) id = requestAnimationFrame(step);
+      else setDone(true);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [loaded]);
+
+  return (
+    <>
+      <iframe
+        className="beetle-bg"
+        src="/beetle/index.html?embed"
+        title="Beetle"
+        tabIndex={-1}
+        onLoad={() => setLoaded(true)}
+      />
+      {!done && <canvas ref={ref} className="beetle-veil" />}
+    </>
   );
 }
 
@@ -140,14 +209,7 @@ export function Frame() {
   return (
     <div className="frame" ref={frameRef}>
       <div className="stage" aria-hidden="true">
-        {wide && (
-          <iframe
-            className="beetle-bg"
-            src="/beetle/index.html?embed"
-            title="Beetle"
-            tabIndex={-1}
-          />
-        )}
+        {wide && <Beetle />}
       </div>
       <SketchBorder seed="stage" className="sketch-stage" clipId="stage-clip" />
       <div className="frame-card" ref={cardRef}>

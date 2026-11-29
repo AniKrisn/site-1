@@ -41,9 +41,8 @@
   inset: 40px 56px 64px 40px;
   transform: translate(10px, 12px);
   clip-path: url(#stage-clip);
-  /* Shows while the beetle iframe loads: the site's dot green, so the
-     shadow shape reads as deliberate from the first frame. */
-  background: #00d26a;
+  /* Shows while the beetle iframe loads, same ink as the veil over it. */
+  background: #111113;
   pointer-events: none;
   z-index: 0;
 }
@@ -131,6 +130,14 @@
   height: 100%;
   border: none;
   display: block;
+}
+
+.beetle-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
 /* 8px module: equal margins top/left/right, a decisively heavier base
