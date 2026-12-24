@@ -103,12 +103,6 @@ const games: ProjectItem[] = [
     slug: "https://cenote.anikrishnantango.workers.dev/",
     // no mobileHref: it needs a keyboard and pointer lock, otherwise a phone gets a pause screen it can't leave
   },
-  {
-    title: "Overgrowth",
-    thumb: "/thumbs/overgrowth.jpg",
-    slug: "/overgrowth/",
-    // no mobileHref: cutting is a precise drag at high zoom, otherwise a phone just pans
-  },
 ];
 
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
