@@ -73,6 +73,20 @@ app's Trash are left out, and so are the conversations with the agent.
 It is ~8 MB, half of it ink-studio's toolkit, which only the scenes
 written on it need.
 
+## Updating kythe
+
+It lives at `~/Documents/games/diorama/game` (private repo
+`AniKrisn/last-light`, its first name). `/kythe/` is the visitors' build
+without the catalogue. To ship a change:
+
+```bash
+cd ~/Documents/games/diorama/game
+GAME_ONLY=1 npx vite build -c build/site.config.js   # writes dist/
+rsync -a --delete dist/ ~/Documents/code/site_simple/public/kythe/
+```
+
+It is ~5 MB, most of it the world, made ahead so it opens quickly.
+
 ## Weight, and when a project should get its own deployment
 
 Everything in `public/` is committed, and git keeps every version of a

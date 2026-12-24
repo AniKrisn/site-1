@@ -73,6 +73,12 @@ const projects: ProjectItem[] = [
 
 const games: ProjectItem[] = [
   {
+    title: "Kythe",
+    thumb: "/thumbs/kythe.jpg",
+    slug: "/kythe/",
+    mobileHref: "/kythe/",
+  },
+  {
     title: "Pocket Captains",
     thumb: "/thumbs/pocket-captains.jpg",
     // outbound: its own Worker and multiplayer rooms, like Cenote
