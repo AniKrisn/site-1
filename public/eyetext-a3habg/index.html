@@ -412,8 +412,7 @@ function others() {
 const pair = (left, right) => `<div class="duo"><div>${left[0]}<p class="note">${left[1]}</p></div><div>${right[0]}<p class="note">${right[1]}</p></div></div>`;
 const alone = (b, s) => crowd(solved.all.filter(t => t.total < b.total).length, solved.all.length, n => `You beat ${n}% of possible charts`) + pair([pyramid(b.at), 'Your chart'], [pyramid(s.at, b.at), 'The best chart']);
 const ranked = (b, players) => { const n = players.filter(p => p.total < b.total).length, top = players.reduce((m, p) => p.total > m.total ? p : m), mine = b.total > top.total;
-    const said = players.length > 1 ? `You beat ${Math.floor(100 * n / players.length)}% of players` : n ? 'You beat the only other player' : top.total === b.total ? 'You tied with the only other player' : 'The only other player beat you';
-  return crowd(n, players.length, () => said) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : 'Today\'s best']); };
+  return crowd(n, players.length, () => `You beat ${Math.floor(100 * n / players.length)}% of players`) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : 'Today\'s best']); };
 const compare = (b, s) => { const players = others(); return players.length ? ranked(b, players) : alone(b, s); };
 function results(b) {
   const top = slots[0].set[b.at[0]], s = solved.top, by = {};
