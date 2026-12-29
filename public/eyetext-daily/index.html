@@ -165,19 +165,20 @@ const number = () => DAILY ? seed - AFTER : seed;
 // After today's chart, anyone who wants more can keep playing: charts 1 to AFTER, which count for nothing. Ones already played here or on the endless link are skipped.
 const practice = () => DAILY && seed <= AFTER;
 const more = () => {
-  let there = {}; try { there = (JSON.parse(localStorage.getItem('letter-chart-run-1')) || {}).done || {}; } catch {}
   const fresh = n => !(mine.done || {})[n] && !(mine.skip || {})[n];
-  for (let n = 1; n <= AFTER; n++) if (fresh(n) && !there[n]) return n;
   for (let n = 1; n <= AFTER; n++) if (fresh(n)) return n;
   return 1 + Math.floor(Math.random() * AFTER);
 };
 const KEEP = DAILY ? 'eye-text-daily-1' : 'letter-chart-run-1';
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } };
 let mine = kept(), ends = 0;
+// The endless game used to have its own link. What was played there comes along, except charts above AFTER, whose numbers now belong to days.
+if (DAILY) try { const old = JSON.parse(localStorage.getItem('letter-chart-run-1')) || {};
+  for (const k of ['done', 'sent', 'got']) for (const n in old[k] || {}) if (+n <= AFTER) (mine[k] ||= {})[n] ??= old[k][n]; } catch {}
 const save = () => { mine.now = seed; if (ends && mine.on) mine.on.at = at.slice(); if (tries.length) (mine.done ||= {})[seed] = state(); try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch {} };
 const RUN = 999, inRun = n => n >= 1 && n <= RUN ? n : 0;
-// The address says what is on screen: #2026-12-29 for that day's chart, #endless-12 for an endless one. A date always opens today's chart; an endless number opens that chart.
-const asked = () => DAILY ? (n => n >= 1 && n <= AFTER ? n : 0)(+(/^#endless-(\d{1,3})$/.exec(location.hash) || [])[1] || 0) : inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
+// The address says what is on screen: #2026-12-29 for that day's chart, #endless-12 for an endless one. A date always opens today's chart; an endless number opens that chart, and so does #chart-12, the old way of writing it.
+const asked = () => DAILY ? (n => n >= 1 && n <= AFTER ? n : 0)(+(/^#(?:endless|chart)-(\d{1,3})$/.exec(location.hash) || [])[1] || 0) : inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
 const place = n => { const d = new Date(), two = v => String(v).padStart(2, '0'); return !DAILY ? '#chart-' + n : n <= AFTER ? '#endless-' + n : `#${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 const go = n => { seed = n; if (location.hash !== place(n)) try { history.replaceState(null, '', place(n)); } catch {} start((mine.done || {})[n]); };
 const best = () => tries.reduce((m, t) => !m || t.total > m.total ? t : m, null);
