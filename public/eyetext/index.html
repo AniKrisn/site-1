@@ -68,7 +68,7 @@ body:not(.intro) #start,.intro .fit,.finished .fit,body:not(.finished) #result{d
 </style>
 <section id="start" aria-label="Start">
   <h1 id="name"></h1>
-  <p class="how">You have 10 seconds. Make many words, long words, and two word-lines.</p>
+  <p class="how">You have 10 seconds. Tap the black letters to make many words, long words, and two word-lines.</p>
   <button id="play" aria-label="Play. You have 10 seconds." disabled></button>
   <p class="entry" id="entry" style="padding:0">Designed in <span id="london">London</span> for the <a href="https://www.dailychallenge.gg/" target="_blank" rel="noopener">dailychallenge.gg</a> contest.</p>
 </section>
@@ -492,7 +492,7 @@ async function catchUp() {
 const NAME = ['eye', 'text'];
 // On load the letters run through their look-alikes and lock from left to right: EYE, hollow because it is given, and TEZT, black.
 // Every letter of the second line can be tapped, and changing the Z makes a word. It is there to play with: Play always works, whatever the title says.
-// Now and then the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
+// Every second or so the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
 let showing = 0, open = false, hint = () => {};
 let shownAt = 0, solvedAt = 0;
 const unlock = on => { open = on; };
@@ -528,7 +528,7 @@ async function alive() {
     for (const c of [...like, ...like, own]) { if (!busy || !on()) return; show(k, c); await pause(85); }
     busy = false;
   };
-  if (!still.matches) for (await pause(1200); on() && !open; await pause(2600)) await hint();
+  if (!still.matches) for (await pause(600); on() && !open; await pause(1100)) await hint();
 }
 function intro() {
   const wide = (w, size) => type(w, `calc(var(--w)/${([...w].reduce((t, c) => t + L[c][0] / 5, 0) + (w.length - 1) * .28).toFixed(3)}*${size})`);
