@@ -386,7 +386,9 @@ const glance = () => { looking ||= requestAnimationFrame(look); };
 addEventListener('scroll', glance, { passive: true }); addEventListener('resize', glance);
 // Where plays are kept and other players come from. Empty in the prototype, which invents a hundred players instead; everyone else gets real ones or none.
 const API = '/eyetext/api', LINK = 'main';
-const visit = Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
+// A browser that has opened the stats page belongs to the owner: its visits start with "me" and are 16 long, so the stats can leave them out.
+const owner = () => { try { return !!localStorage.getItem('eyetext-stats-key'); } catch { return false; } };
+const visit = (owner() ? 'me0000' : '') + Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
 const tell = async (kind, more) => { if (!API) return false; try { return (await fetch(API + '/play', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, visit, link: LINK, device, chart: seed, ...more }) })).ok; } catch { return false; } };
 const met = {};
 // Fetched while the start page is up. If they arrive late, the comparison is drawn again.
