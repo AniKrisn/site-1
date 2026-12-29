@@ -97,10 +97,9 @@ svg{overflow:visible}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:48px 0 0;align-items:start}
 .two{--h:min(58px,calc(var(--w)/11.5));height:var(--h);display:flex;flex-direction:column;justify-content:space-between;line-height:0}
 .three .note{margin-top:14px;line-height:1.35}
-.crowd{margin:60px 0 0}.crowd svg{display:block;width:min(250px,68%);margin:0 auto 16px;fill:#d4d4d4}
-.crowd .past{fill:#118a33}.crowd .you{fill:#000}
-#result.show .crowd .past,#result.show .crowd .you{animation:read 1ms both;animation-delay:calc(1.1s + var(--i)*14ms)}
-@keyframes read{from{fill:#d4d4d4}}
+.crowd{margin:60px 0 0}.crowd .eyes{width:min(250px,68%);margin:0 auto 16px;display:grid}.crowd svg{display:block;width:100%;height:auto;fill:#000}
+/* Black and out of focus until scrolled up to where it can be read. Then each letter takes its colour, left to right. */
+.crowd use{transition:fill 1ms;transition-delay:calc(var(--k)*16ms)}.crowd .seen use{fill:#d4d4d4}.crowd .seen .past{fill:#118a33}.crowd .seen .you{fill:#000}
 .duo{display:grid;grid-template-columns:1fr 1fr;margin:64px 0 0}
 .duo>div{display:grid;justify-items:center;gap:calc(var(--w)*.026);align-content:start}
 .duo .t{gap:calc(var(--z)*.75)}.duo .same{color:#c4c4c4}.duo .note{margin-top:8px}
@@ -117,8 +116,9 @@ svg{overflow:visible}
 .belt{will-change:transform;display:flex;width:max-content;padding:2px 0}
 .belt svg{display:block;flex:none;height:var(--z);fill:currentColor}
 .slide.rest{cursor:default;overflow:hidden}.slide.rest .belt{margin:0 auto;transform:none!important}.slide.rest svg{margin-right:calc(var(--z)*-1.48)}.slide.rest svg+svg{display:none}
+#until{margin-top:16px;font-variant-numeric:tabular-nums}
 .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:52px}
-.acts .go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;padding-inline:30px}
+.acts .go,#until .go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;padding-inline:30px}
 </style>
 <section id="result" aria-label="Your result" hidden></section>
 <script src="engine.js"></script>
@@ -159,13 +159,18 @@ const rules = () => ({ lines: +RULE['lines'], options: +RULE['options'], top: +R
 const key = () => seed + JSON.stringify(rules()) + RULE['tries-n'] + RULE['secs'];
 const state = () => ({ seed, key: key(), at, tries: tries.map(t => t.at), done });
 // Everyone plays the same numbered charts in the same order: 1, 2, 3... The page keeps this player's result for each, so a chart is played once.
-const KEEP = 'letter-chart-run-1';
+// The daily version: one chart a day, the same for everyone, new at midnight wherever the player is, and nothing after it.
+// Chart 1 is the one for DAY_ONE. Its charts start after the ones testers have already seen.
+const DAILY = false, DAY_ONE = [2026, 12, 29], AFTER = 500;
+const today = () => { const d = new Date(), day = (y, m, n) => Date.UTC(y, m - 1, n) / 864e5; return Math.max(1, Math.min(499, day(d.getFullYear(), d.getMonth() + 1, d.getDate()) - day(...DAY_ONE) + 1)) + AFTER; };
+const number = () => DAILY ? seed - AFTER : seed;
+const KEEP = DAILY ? 'eye-text-daily-1' : 'letter-chart-run-1';
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } };
-let mine = kept();
-const save = () => { mine.now = seed; if (tries.length) (mine.done ||= {})[seed] = state(); try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch {} };
+let mine = kept(), ends = 0;
+const save = () => { mine.now = seed; if (ends && mine.on) mine.on.at = at.slice(); if (tries.length) (mine.done ||= {})[seed] = state(); try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch {} };
 const RUN = 999, inRun = n => n >= 1 && n <= RUN ? n : 0;
-const asked = () => inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
-const go = n => { seed = n; if (asked() !== n) try { history.replaceState(null, '', '#chart-' + n); } catch {} start((mine.done || {})[n]); };
+const asked = () => DAILY ? 0 : inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
+const go = n => { seed = n; if (!DAILY && asked() !== n) try { history.replaceState(null, '', '#chart-' + n); } catch {} start((mine.done || {})[n]); };
 const best = () => tries.reduce((m, t) => !m || t.total > m.total ? t : m, null);
 const secs = () => +RULE['secs'], limit = () => secs() ? 1 : +RULE['tries-n'];
 const over = () => done || tries.length >= limit();
@@ -338,7 +343,7 @@ const pct = b => Math.floor(100 * b.total / solved.top.total);
 let due = 0;
 const settle = () => { clearTimeout(due); due = 0; document.body.classList.remove('closing', 'finished'); $('result').classList.remove('show'); };
 function bring(fresh) {
-  settle(); document.body.classList.add('finished'); scrollTo(0, 0); runSlides();
+  settle(); document.body.classList.add('finished'); scrollTo(0, 0); runSlides(); look(); until();
   if (!fresh || still.matches) return;
   $('result').classList.add('show');
   [...$('result').children].forEach((el, n) => {
@@ -361,14 +366,26 @@ function reveal() {
 const SNELLEN = 'efptozlpedpecfdedfczpfelopzddefpotecleofdpct';
 const beaten = (below, of) => Math.min(99, Math.floor(100 * below / Math.max(1, of)));
 const crowd = (below, of, caption) => {
-  const you = beaten(below, of), W = 100; let i = 0, y = 0, out = '';
+  const you = beaten(below, of), W = 100; let i = 0, out = '';
   for (let row = 0; row < 10; row++) {
-    const n = 2 * row + 1, step = Math.min(17, W / n), z = step * .64, x0 = (W - step * n) / 2 + (step - z) / 2;
-    for (let k = 0; k < n; k++, i++) out += `<use href="#g-${SNELLEN[i % SNELLEN.length]}" transform="translate(${(x0 + k * step).toFixed(2)} ${y.toFixed(2)}) scale(${(z / 5).toFixed(4)})" class="${i < you ? 'past' : i === you ? 'you' : ''}" style="--i:${i}"/>`;
-    y += z + Math.max(2.6, z * .42);
+    const n = 2 * row + 1, step = Math.min(17, W / n), z = step * .64, x0 = (W - step * n) / 2 + (step - z) / 2, gap = Math.max(2.6, z * .42); let line = '';
+    for (let k = 0; k < n; k++, i++) line += `<use href="#g-${SNELLEN[i % SNELLEN.length]}" transform="translate(${(x0 + k * step).toFixed(2)} 0) scale(${(z / 5).toFixed(4)})" class="${i < you ? 'past' : i === you ? 'you' : ''}" style="--k:${k}"/>`;
+    out += `<svg viewBox="0 0 ${W} ${(z + (row < 9 ? gap : 0)).toFixed(2)}" aria-hidden="true">${line}</svg>`;
   }
-  return `<div class="crowd"><svg viewBox="0 0 ${W} ${(y - 2.6).toFixed(1)}" role="img" aria-label="${caption(you)}">${out}</svg><p class="note">${caption(you)}</p></div>`;
+  return `<div class="crowd"><div class="eyes" role="img" aria-label="${caption(you)}">${out}</div><p class="note">${caption(you)}</p></div>`;
 };
+// A line of the pyramid, or the sentence under it, is sharp once it is in the upper part of the screen. Below that it blurs, more the lower it is. Once read, it stays read. Nothing else on the page blurs: the blur means scroll.
+let looking = 0;
+function look() {
+  looking = 0; if (!document.body.classList.contains('finished')) return;
+  const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4 && scrollY > 0;
+  document.querySelectorAll('.crowd :is(.eyes svg, .note):not(.seen)').forEach(l => {
+    const b = l.getBoundingClientRect(), far = (b.top + b.height / 2) / innerHeight - .6;
+    if (far <= 0 || end || still.matches) { l.style.filter = ''; l.classList.add('seen'); } else l.style.filter = `blur(${Math.min(7, .8 + far * 20).toFixed(1)}px)`;
+  });
+}
+const glance = () => { looking ||= requestAnimationFrame(look); };
+addEventListener('scroll', glance, { passive: true }); addEventListener('resize', glance);
 // Where plays are kept and other players come from. Empty in the prototype, which invents a hundred players instead; everyone else gets real ones or none.
 const API = '/eyetext/api', LINK = 'day';
 const visit = Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
@@ -379,7 +396,7 @@ async function meet(n) {
   if (!API || met[n]) return;
   const own = (mine.sent || {})[n];
   try { const got = await fetch(`${API}/chart?n=${n}`); if (!got.ok) return; met[n] = { list: await got.json(), own }; } catch { return; }
-  if (seed === n && $('others') && best()) $('others').innerHTML = compare(best(), solved.top);
+  if (seed === n && $('others') && best()) { $('others').innerHTML = compare(best(), solved.top); look(); }
 }
 function others() {
   if (API) {
@@ -395,7 +412,7 @@ function others() {
 const pair = (left, right) => `<div class="duo"><div>${left[0]}<p class="note">${left[1]}</p></div><div>${right[0]}<p class="note">${right[1]}</p></div></div>`;
 const alone = (b, s) => crowd(solved.all.filter(t => t.total < b.total).length, solved.all.length, n => `You beat ${n}% of possible charts`) + pair([pyramid(b.at), 'Your chart'], [pyramid(s.at, b.at), 'The best chart']);
 const ranked = (b, players) => { const n = players.filter(p => p.total < b.total).length, top = players.reduce((m, p) => p.total > m.total ? p : m), mine = b.total > top.total;
-    const said = players.length > 1 ? `You beat ${n} of ${players.length} players` : n ? 'You beat the only other player' : top.total === b.total ? 'You tied with the only other player' : 'The only other player beat you';
+    const said = players.length > 1 ? `You beat ${Math.floor(100 * n / players.length)}% of players` : n ? 'You beat the only other player' : top.total === b.total ? 'You tied with the only other player' : 'The only other player beat you';
   return crowd(n, players.length, () => said) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : 'Today\'s best']); };
 const compare = (b, s) => { const players = others(); return players.length ? ranked(b, players) : alone(b, s); };
 function results(b) {
@@ -410,15 +427,22 @@ function results(b) {
     <div id="others">${compare(b, s)}</div>
     <div class="redbar"></div>
     ${lens.map((n, k) => slide(by[n].sort((x, y) => y.f - x.f), n, k)).join('') || '<p class="note">No words this time</p>'}
-    <div class="acts"><button class="go" id="new">Next chart</button><button id="copy">Copy result</button></div>
+    <div class="acts">${DAILY ? '<button class="go" id="copy">Copy result</button>' : '<button class="go" id="new">Next chart</button><button id="copy">Copy result</button>'}</div>${DAILY ? '<p class="note" id="until"></p>' : ''}
     <p class="entry" style="margin-top:36px">${$('entry').innerHTML.replace(' id="london"', '')}</p>`;
   [...$('result').children].forEach((el, i) => el.style.setProperty('--n', i));
 }
 // The clock starts on the first tap. The green bar drains for the first half, the red bar for the second, and at zero the chart is read as it stands.
-let ends = 0;
 function wind() {
   if (!secs() || ends || over() || !ready) return;
-  ends = Date.now() + secs() * 1000; $('say').setAttribute('aria-live', 'off'); tick();
+  ends = Date.now() + secs() * 1000; mine.on = { seed, ends, at: at.slice() }; save(); $('say').setAttribute('aria-live', 'off'); tick();
+}
+// Refreshing does not buy more time: the round goes on from where it was, or is read as it stood if the ten seconds are up.
+function resume() {
+  const on = mine.on; if (!on || on.seed !== seed || over() || !ready || !Array.isArray(on.at) || on.at.length !== slots.length || on.at.some((j, i) => !(j in slots[i].set))) return false;
+  at = on.at.slice(); drawTop(); document.body.classList.remove('intro');
+  if (Date.now() >= on.ends) lock(false);
+  else { ends = Math.min(on.ends, Date.now() + secs() * 1000); drawLines(); $('say').setAttribute('aria-live', 'off'); tick(); }
+  return true;
 }
 function tick() {
   if (!ends) return;
@@ -431,7 +455,7 @@ function tick() {
   setTimeout(tick, 50);
 }
 function stop() { ends = 0; document.body.classList.remove('playing'); $('next').style.removeProperty('--left'); $('say').setAttribute('aria-live', 'polite'); }
-function lock() { stop(); tries.push(run(at)); stale = false; draw(true); report(); save(); }
+function lock(fresh = true) { stop(); delete mine.on; tries.push(run(at)); stale = false; draw(fresh); report(); save(); }
 // The letters chosen, as positions, and how they did.
 function report() {
   const b = best(), letters = b.at.slice(0, 6).join('');
@@ -486,7 +510,6 @@ async function alive() {
 function intro() {
   const wide = (w, size) => type(w, `calc(var(--w)/${([...w].reduce((t, c) => t + L[c][0] / 5, 0) + (w.length - 1) * .28).toFixed(3)}*${size})`);
   $('name').innerHTML = NAME.map(w => wide(w, 1)).join(''); $('name').setAttribute('aria-label', NAME.join(' ')); alive();
-  if (!$('london').firstElementChild) $('london').outerHTML = `<span class="t" id="london" role="img" aria-label="London" style="--z:.72em"><svg viewBox="0 0 33.83 5" style="width:calc(var(--z)*6.766)"><path stroke="none" d="M24.98 5.08Q24.4 5.08 23.93 4.89Q23.45 4.7 23.11 4.36Q22.76 4.01 22.58 3.53Q22.39 3.06 22.39 2.49Q22.39 1.92 22.58 1.45Q22.77 0.98 23.11 0.64Q23.45 0.3 23.93 0.11Q24.4 -0.08 24.98 -0.08Q25.55 -0.08 26.03 0.11Q26.5 0.3 26.85 0.64Q27.19 0.98 27.38 1.45Q27.57 1.92 27.57 2.49Q27.57 3.06 27.38 3.53Q27.19 4.01 26.85 4.36Q26.5 4.7 26.03 4.89Q25.55 5.08 24.98 5.08ZM7.3 5.08Q6.73 5.08 6.25 4.89Q5.78 4.7 5.43 4.36Q5.08 4.01 4.9 3.53Q4.71 3.06 4.71 2.49Q4.71 1.92 4.9 1.45Q5.09 0.98 5.43 0.64Q5.78 0.3 6.25 0.11Q6.73 -0.08 7.3 -0.08Q7.87 -0.08 8.35 0.11Q8.82 0.3 9.17 0.64Q9.51 0.98 9.7 1.45Q9.89 1.92 9.89 2.49Q9.89 3.06 9.7 3.53Q9.52 4.01 9.17 4.36Q8.82 4.7 8.35 4.89Q7.88 5.08 7.3 5.08ZM16.75 5V4.41H17.49V0.59H16.75V0H19.19Q19.96 0 20.55 0.32Q21.14 0.63 21.46 1.2Q21.79 1.76 21.79 2.49Q21.79 3.23 21.46 3.79Q21.14 4.36 20.55 4.68Q19.96 5 19.19 5ZM24.98 4.44Q25.54 4.44 25.97 4.19Q26.4 3.94 26.64 3.5Q26.88 3.06 26.88 2.49Q26.88 1.91 26.64 1.48Q26.4 1.04 25.97 0.8Q25.54 0.56 24.98 0.56Q24.41 0.56 23.99 0.8Q23.56 1.04 23.32 1.48Q23.08 1.91 23.08 2.49Q23.08 3.06 23.32 3.5Q23.56 3.94 23.99 4.19Q24.41 4.44 24.98 4.44ZM7.3 4.44Q7.86 4.44 8.29 4.19Q8.72 3.94 8.96 3.5Q9.2 3.06 9.2 2.49Q9.2 1.91 8.96 1.48Q8.72 1.04 8.29 0.8Q7.86 0.56 7.3 0.56Q6.74 0.56 6.31 0.8Q5.88 1.04 5.64 1.48Q5.4 1.91 5.4 2.49Q5.4 3.06 5.64 3.5Q5.88 3.94 6.31 4.19Q6.74 4.44 7.3 4.44ZM32.26 5 29.55 0.71H29.52V4.41H30.26V5H28.17V4.41H28.91V0.59H28.17V0H29.85L32.45 4.11H32.48V0.59H31.73V0H33.83V0.59H33.09V5ZM14.58 5 11.87 0.71H11.84V4.41H12.58V5H10.49V4.41H11.23V0.59H10.49V0H12.17L14.77 4.11H14.8V0.59H14.06V0H16.15V0.59H15.41V5ZM18.8 0.59H18.14V4.41H19.19Q19.76 4.41 20.19 4.16Q20.62 3.92 20.86 3.49Q21.1 3.05 21.1 2.49Q21.1 1.92 20.86 1.5Q20.62 1.07 20.19 0.83Q19.76 0.59 19.19 0.59H18.8ZM0 0.59V0H2.17V0.59H1.39V4.41H3.46V3.32H4.11V5H0V4.41H0.74V0.59Z"/></svg></span>`; // Hepta Slab Medium, to sit with the text around it
   $('play').innerHTML = type('play', 'calc(var(--w)*.075)'); $('play').disabled = !ready;
   document.body.classList.add('intro'); document.body.classList.remove('opening');
 }
@@ -504,7 +527,7 @@ function start(keep) {
   solved = ready ? Engine.solve(slots, o, seed) : null;
   if (keep && keep.key === key() && ready && (!secs() || keep.tries.length)) { at = keep.at; tries = keep.tries.map(run); done = keep.done; }
   drawTop(); draw(); save();
-  if (over()) document.body.classList.remove('intro'); else intro();
+  if (over()) document.body.classList.remove('intro'); else if (!resume()) intro();
   if (ready) meet(seed);
 }
 function flip(i, d) {
@@ -521,21 +544,34 @@ const HOME = 'https://anikrisn.com/eyetext-a3habg/';
 const boxes = (v, of) => '■'.repeat(Math.max(v ? 1 : 0, v < of ? Math.min(4, Math.round(5 * v / of)) : 5)).padEnd(5, '□');
 const shareText = b => {
   const goal = solved.top, lines = Engine.linesOf(slots.map((s, i) => s.set[b.at[i]]).join(''));
-  return [`Eye-chart #${seed}: ${pct(b)}/100`, '',
+  return [`Eye-chart #${number()}: ${pct(b)}/100`, '',
     `${boxes(b.t.count, goal.count)} ${b.t.count} ${b.t.count === 1 ? 'word' : 'words'}`,
     `${boxes(b.t.long, goal.long)} ${b.t.long} letters`,
     // One box for each line, in order.
-    `${lines.map(w => w ? '■' : '□').join('')} ${b.t.third} of ${solved.best.third} ${solved.best.third === 1 ? 'line' : 'lines'}`, '', `${HOME}#chart-${seed}`].join('\n');
+    `${lines.map(w => w ? '■' : '□').join('')} ${b.t.third} of ${solved.best.third} ${solved.best.third === 1 ? 'line' : 'lines'}`, '', DAILY ? HOME : `${HOME}#chart-${seed}`].join('\n');
 };
 $('result').onclick = e => {
   const x = e.target, b = best();
-  if (x.id === 'new') { const next = seed % RUN + 1; scrollTo(0, 0); go(next); }
+  if (x.id === 'new') { const next = DAILY ? today() : seed % RUN + 1; scrollTo(0, 0); go(next); }
   if (x.id === 'copy') navigator.clipboard.writeText(shareText(b)).then(() => { x.textContent = 'Copied'; tell('copy'); }, () => x.textContent = 'Copying is blocked here');
 };
 
+// Counts down to midnight where the player is. When the day has turned, it offers the new chart.
+function until() {
+  const box = $('until'); if (!box) return;
+  if (today() !== seed) { if (!$('new')) { box.innerHTML = '<button class="go" id="new">Play today\u2019s chart</button>'; $('copy').className = ''; } return; }
+  const now = new Date(), left = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000)), two = n => String(n).padStart(2, '0');
+  box.textContent = `Next chart in ${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
+}
+if (DAILY) {
+  setInterval(until, 1000);
+  // A start page left open overnight moves on to the new day.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ready && !ends && !best() && today() !== seed) go(today()); });
+}
 async function boot(old) {
+  if (!$('london').firstElementChild) $('london').outerHTML = `<span class="t" id="london" role="img" aria-label="London" style="--z:.72em"><svg viewBox="0 0 33.83 5" style="width:calc(var(--z)*6.766)"><path stroke="none" d="M24.98 5.08Q24.4 5.08 23.93 4.89Q23.45 4.7 23.11 4.36Q22.76 4.01 22.58 3.53Q22.39 3.06 22.39 2.49Q22.39 1.92 22.58 1.45Q22.77 0.98 23.11 0.64Q23.45 0.3 23.93 0.11Q24.4 -0.08 24.98 -0.08Q25.55 -0.08 26.03 0.11Q26.5 0.3 26.85 0.64Q27.19 0.98 27.38 1.45Q27.57 1.92 27.57 2.49Q27.57 3.06 27.38 3.53Q27.19 4.01 26.85 4.36Q26.5 4.7 26.03 4.89Q25.55 5.08 24.98 5.08ZM7.3 5.08Q6.73 5.08 6.25 4.89Q5.78 4.7 5.43 4.36Q5.08 4.01 4.9 3.53Q4.71 3.06 4.71 2.49Q4.71 1.92 4.9 1.45Q5.09 0.98 5.43 0.64Q5.78 0.3 6.25 0.11Q6.73 -0.08 7.3 -0.08Q7.87 -0.08 8.35 0.11Q8.82 0.3 9.17 0.64Q9.51 0.98 9.7 1.45Q9.89 1.92 9.89 2.49Q9.89 3.06 9.7 3.53Q9.52 4.01 9.17 4.36Q8.82 4.7 8.35 4.89Q7.88 5.08 7.3 5.08ZM16.75 5V4.41H17.49V0.59H16.75V0H19.19Q19.96 0 20.55 0.32Q21.14 0.63 21.46 1.2Q21.79 1.76 21.79 2.49Q21.79 3.23 21.46 3.79Q21.14 4.36 20.55 4.68Q19.96 5 19.19 5ZM24.98 4.44Q25.54 4.44 25.97 4.19Q26.4 3.94 26.64 3.5Q26.88 3.06 26.88 2.49Q26.88 1.91 26.64 1.48Q26.4 1.04 25.97 0.8Q25.54 0.56 24.98 0.56Q24.41 0.56 23.99 0.8Q23.56 1.04 23.32 1.48Q23.08 1.91 23.08 2.49Q23.08 3.06 23.32 3.5Q23.56 3.94 23.99 4.19Q24.41 4.44 24.98 4.44ZM7.3 4.44Q7.86 4.44 8.29 4.19Q8.72 3.94 8.96 3.5Q9.2 3.06 9.2 2.49Q9.2 1.91 8.96 1.48Q8.72 1.04 8.29 0.8Q7.86 0.56 7.3 0.56Q6.74 0.56 6.31 0.8Q5.88 1.04 5.64 1.48Q5.4 1.91 5.4 2.49Q5.4 3.06 5.64 3.5Q5.88 3.94 6.31 4.19Q6.74 4.44 7.3 4.44ZM32.26 5 29.55 0.71H29.52V4.41H30.26V5H28.17V4.41H28.91V0.59H28.17V0H29.85L32.45 4.11H32.48V0.59H31.73V0H33.83V0.59H33.09V5ZM14.58 5 11.87 0.71H11.84V4.41H12.58V5H10.49V4.41H11.23V0.59H10.49V0H12.17L14.77 4.11H14.8V0.59H14.06V0H16.15V0.59H15.41V5ZM18.8 0.59H18.14V4.41H19.19Q19.76 4.41 20.19 4.16Q20.62 3.92 20.86 3.49Q21.1 3.05 21.1 2.49Q21.1 1.92 20.86 1.5Q20.62 1.07 20.19 0.83Q19.76 0.59 19.19 0.59H18.8ZM0 0.59V0H2.17V0.59H1.39V4.41H3.46V3.32H4.11V5H0V4.41H0.74V0.59Z"/></svg></span>`; // Hepta Slab Medium, to sit with the text around it
   if (old && old.tries && old.tries.length) (mine.done ||= {})[old.seed] ||= old;
-  seed = asked() || inRun(old && old.seed) || inRun(mine.now) || 1;
+  seed = DAILY ? today() : asked() || inRun(old && old.seed) || inRun(mine.now) || 1;
   const show = () => document.body.classList.remove('loading');
   try {
     const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});

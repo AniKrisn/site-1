@@ -24,7 +24,7 @@ async function play(request, db) {
   const finish = e.kind === 'finish', letters = finish && /^[0-2]{6}$/.test(e.letters || '') ? e.letters : null, chart = whole(e.chart, 1, 999), score = finish ? whole(e.score, 0, 100) : null;
   if (finish && (!letters || !chart || score === null)) return reply(null, 400);
   await withTable(db, () => db.prepare('INSERT INTO events (at, visit, link, kind, chart, letters, score, words, longest, lines, before, ms, device) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(Date.now(), e.visit, e.link === 'day' ? 'day' : 'main', e.kind, chart, letters, score, whole(e.words, 0, 9999), whole(e.longest, 0, 11), whole(e.lines, 0, 2), whole(e.before, 0, 999), whole(e.ms, 0, 3600000), e.device === 'phone' ? 'phone' : 'computer').run());
+    .bind(Date.now(), e.visit, ['day', 'daily'].includes(e.link) ? e.link : 'main', e.kind, chart, letters, score, whole(e.words, 0, 9999), whole(e.longest, 0, 11), whole(e.lines, 0, 2), whole(e.before, 0, 999), whole(e.ms, 0, 3600000), e.device === 'phone' ? 'phone' : 'computer').run());
   return reply(null, 204);
 }
 async function chart(url, db) {

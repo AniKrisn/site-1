@@ -25,6 +25,8 @@ const day = t => new Date(t).toLocaleDateString('en-GB', { timeZone: 'Europe/Lon
 const mean = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null, middle = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null, or = v => v === null || v === undefined ? '–' : v;
 const table = (head, rows) => `<div class="scroll"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${or(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const group = (list, by) => { const m = new Map(); for (const e of list) { const k = by(e); m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } return m; };
+// The daily game's charts are kept as 501 onwards.
+const called = n => n > 500 ? 'Daily ' + (n - 500) : '#' + n;
 const only = (list, kind) => list.filter(e => e.kind === kind);
 function show(all) {
   const visits = [...group(all, e => e.visit).values()].map(v => v.sort((a, b) => a.at - b.at)).sort((a, b) => b[0].at - a[0].at), done = only(all, 'finish');
@@ -34,8 +36,8 @@ function show(all) {
     <h2>Where people stop</h2>${table(['Step', 'Visits', 'Of everyone'], [['Opened the page', opened.length, '100%'], ['Turned TEZT into a word', solved.length, share(solved, opened)], ['Finished a chart', played.length, share(played, opened)], ['Finished two or more', played.filter(v => only(v, 'finish').length > 1).length, share(played.filter(v => only(v, 'finish').length > 1), opened)], ['Had played before', back.length, share(back, opened)]])}
     <p class="soft" style="margin-top:12px">Typical time to change the Z: ${solved.length ? (middle(solved.map(v => only(v, 'solve')[0].ms)) / 1000).toFixed(1) + ' seconds' : '–'}</p>
     <h2>By day</h2>${table(['Day', 'Visits', 'Charts finished', ''], [...group(all, e => day(e.at))].map(([d, v]) => [d, new Set(v.map(e => e.visit)).size, only(v, 'finish').length, `<span class="bar" style="width:${Math.round(180 * only(v, 'finish').length / most)}px"></span>`]))}
-    <h2>Visits</h2>${table(['When', 'Link', 'On', 'Charts before', 'Time to change the Z', 'Charts and scores', 'Copied'], visits.slice(0, 200).map(v => { const o = only(v, 'open')[0], s = only(v, 'solve')[0]; return [`${day(v[0].at)}, ${time(v[0].at)}`, v[0].link === 'day' ? '24-hour' : 'Permanent', v[0].device, o && o.before, s && (s.ms / 1000).toFixed(1) + 's', only(v, 'finish').map(e => `#${e.chart}: ${e.score}`).join(', ') || 'None', only(v, 'copy').length || '']; }))}
-    <h2>By chart</h2>${table(['Chart', 'Players', 'Average', 'Best', 'Average words', 'Got both lines'], [...group(done, e => e.chart)].sort((a, b) => a[0] - b[0]).map(([c, v]) => ['#' + c, v.length, mean(v.map(e => e.score)), Math.max(...v.map(e => e.score)), mean(v.map(e => e.words)), v.filter(e => e.lines === 2).length]))}`;
+    <h2>Visits</h2>${table(['When', 'Link', 'On', 'Charts before', 'Time to change the Z', 'Charts and scores', 'Copied'], visits.slice(0, 200).map(v => { const o = only(v, 'open')[0], s = only(v, 'solve')[0]; return [`${day(v[0].at)}, ${time(v[0].at)}`, ({ day: '24-hour', daily: 'Daily' })[v[0].link] || 'Permanent', v[0].device, o && o.before, s && (s.ms / 1000).toFixed(1) + 's', only(v, 'finish').map(e => `${called(e.chart)}: ${e.score}`).join(', ') || 'None', only(v, 'copy').length || '']; }))}
+    <h2>By chart</h2>${table(['Chart', 'Players', 'Average', 'Best', 'Average words', 'Got both lines'], [...group(done, e => e.chart)].sort((a, b) => a[0] - b[0]).map(([c, v]) => [called(c), v.length, mean(v.map(e => e.score)), Math.max(...v.map(e => e.score)), mean(v.map(e => e.words)), v.filter(e => e.lines === 2).length]))}`;
 }
 async function load(key) {
   $('note').textContent = 'Loading…';
