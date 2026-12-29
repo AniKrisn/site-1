@@ -26,7 +26,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--green);outline-offs
 body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 </style>
 </head>
-<body class="intro">
+<body class="intro loading">
 <style>
 .stage{--u:max(.45px,min(100vw/480,(100dvh - 64px)/1430));width:100%}
 #chart{position:relative;width:calc(450*var(--u));height:calc(1430*var(--u));margin:0 auto}
@@ -37,6 +37,8 @@ body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 .slot::after{content:"";position:absolute;inset:calc(-22*var(--u))}
 .card{position:relative;display:block;flex:none;height:var(--z)}
 /* Letters never fold, slide or fade: they are there or they are not, and they arrive one at a time. */
+/* Nothing shows until the word list and type are in, so the title plays once, from its first letter. */
+.loading>*{visibility:hidden}
 @keyframes appear{from{visibility:hidden}to{visibility:visible}}
 .row{transition:opacity .4s}.row.dim{opacity:.32}
 .row.word .cell svg{animation:appear 1ms both;animation-delay:var(--d)}
@@ -129,7 +131,7 @@ const pause = ms => new Promise(f => setTimeout(f, ms));
 async function board(card, own, { count = false, through = '', delay = 0, spin = 0, pace = 40, slow = 60 }) {
   const face = card.querySelector(':scope>svg'), last = face.innerHTML, id = card.boardId = (card.boardId || 0) + 1, gaps = [];
   for (let t = 0; t < spin;) { const g = pace + slow * (t / spin) ** 2; gaps.push(g); t += g; }
-  face.innerHTML = ''; await pause(delay);
+  if (delay) { face.innerHTML = ''; await pause(delay); }
   for (let k = 0; k < gaps.length; k++) {
     if (card.boardId !== id || !card.isConnected) return;
     const left = gaps.length - k; face.innerHTML = U(count ? String((+own + 100 - left) % 10) : through[left % through.length]); await pause(gaps[k]);
@@ -460,9 +462,12 @@ $('result').onclick = e => {
 async function boot(old) {
   if (old && old.tries && old.tries.length) (mine.done ||= {})[old.seed] ||= old;
   seed = asked() || inRun(old && old.seed) || inRun(mine.now) || 1;
-  o = rules(); slots = Engine.chart(seed, o); at = slots.map(s => s.start); tries = []; drawTop(); draw(); intro();
-  try { Engine.load(await (await fetch('words.json')).json()); ready = true; go(seed); }
-  catch (e) { document.querySelector('.how').textContent = 'The word list did not load. Refresh to try again.'; }
+  const show = () => document.body.classList.remove('loading');
+  try {
+    const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});
+    Engine.load(await (await fetch('words.json')).json()); await type; ready = true; go(seed); show();
+  }
+  catch (e) { if (!ready) intro(); show(); document.querySelector('.how').textContent = 'The word list did not load. Refresh to try again.'; }
 }
 addEventListener('hashchange', () => { const n = asked(); if (ready && n && n !== seed) { scrollTo(0, 0); go(n); } });
 window.claude?.hot?.snapshot(state);
