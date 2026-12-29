@@ -60,9 +60,11 @@ body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 #play{width:var(--w);min-height:0;height:max(56px,calc(var(--w)*.17));border:0;padding:0;background:#000;color:#fff;display:grid;place-items:center;line-height:0}
 #play:disabled{opacity:.35;cursor:default}
 /* The title is the tutorial, for everyone: as on the chart, a solid black letter can be tapped, hollow ones are given, and a line that spells a word is green. */
+#name::after{content:"";width:var(--w);height:calc(var(--w)*.05);margin-top:calc(var(--w)*.025);background:var(--red)}
 #name .try{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}#name .try::after{content:"";position:absolute;inset:-8% -14%}
 #name .word{color:#118a33}
-@media (hover:hover){#play:not(:disabled):hover{background:#2b2b2b}}
+#play.locked{background:var(--bg);box-shadow:inset 0 0 0 4px #000;cursor:default}
+@media (hover:hover){#play:not(.locked):hover{background:#2b2b2b}}
 body:not(.intro) #start,.intro .fit,.finished .fit,body:not(.finished) #result{display:none}
 .closing #chart .row svg{animation:appear 1ms both reverse;animation-delay:calc(var(--r)*32ms)}.closing #chart .bar{animation:wipe .3s .05s both reverse ease-in;transform-origin:left}
 .opening #chart .row svg{animation:appear 1ms both;animation-delay:calc(var(--k,0)*22ms + var(--r)*26ms)}
@@ -404,34 +406,47 @@ function stop() { ends = 0; document.body.classList.remove('playing'); $('next')
 function lock() { stop(); tries.push(run(at)); stale = false; draw(true); save(); }
 // The working title. Change it here and in <title>.
 const NAME = ['eye', 'text'];
-// On load the letters run through their look-alikes and lock from left to right: EYE, a word, so green, and TEZT, not yet a word, so black.
-// The Z is the only solid black letter, so it is the one to tap; the hollow letters are given, as on line four of the chart. One tap makes TEXT, and the line fills with green.
-let showing = 0;
+// On load the letters run through their look-alikes and lock from left to right: EYE, hollow because it is given, and TEZT, black.
+// Play is hollow too, and does nothing until the second line spells a word. Every letter of that line can be tapped, but only the Z leads to a word.
+// Now and then, or when Play is tapped too soon, the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
+let showing = 0, open = false, hint = () => {};
+const unlock = on => {
+  open = on; $('play').innerHTML = type('play', 'calc(var(--w)*.075)'); if (!on) $('play').querySelectorAll('use').forEach(u => { u.outerHTML = `<path class="hollow" d="${L[u.getAttribute('href').slice(-1)][1]}"/>`; });
+  $('play').classList.toggle('locked', !on); $('play').setAttribute('aria-disabled', !on);
+};
 async function alive() {
-  const me = ++showing, on = () => me === showing && document.body.classList.contains('intro');
-  const lines = [...$('name').querySelectorAll('.t')].map((el, i) => ({ el, cards: cards(el), now: [...NAME[i]].map(c => c === 'x' ? 'z' : c) }));
-  const group = c => Engine.GROUPS.find(g => g.includes(c)), isWord = l => Engine.spells(l.now).length > 0, open = (l, k) => 'zxs'.includes(l.now[k]);
-  const show = (l, k) => { l.cards[k].querySelector('svg').innerHTML = isWord(l) || open(l, k) ? U(l.now[k]) : `<path class="hollow" d="${L[l.now[k]][1]}"/>`; };
-  const check = l => { l.el.classList.toggle('word', isWord(l)); l.cards.forEach((_, k) => show(l, k)); };
-  let n = 0;
-  await Promise.all(lines.map(async l => {
-    await Promise.all(l.cards.map((card, k) => {
-      if (still.matches) return;
-      card.querySelector('svg').innerHTML = U(l.now[k]);
-      const own = l.now[k], like = [...group(own)].filter(c => c !== own), i = n++;
-      return board(card, own, { through: [...like, own].join('').slice(i % 2) + like[0], spin: 300 + i * 100, pace: 55, slow: 45 }).then(() => on() && show(l, k));
-    }));
-    if (!on()) return;
-    check(l);
-    l.cards.forEach((card, k) => {
-      if (!open(l, k)) return;
-      card.classList.add('try');
-      card.onpointerdown = e => {
-        if (e.button) return; e.preventDefault();
-        const g = group(l.now[k]); l.now[k] = g[(g.indexOf(l.now[k]) + 1) % g.length]; check(l);
-      };
-    });
-  }));
+  const me = ++showing, on = () => me === showing && document.body.classList.contains('intro'), was = open;
+  const [eye, text] = [...$('name').querySelectorAll('.t')].map((el, i) => ({ el, cards: cards(el), now: [...NAME[i]] }));
+  const goal = [...NAME[1]], group = c => [...Engine.GROUPS.find(g => g.includes(c))];
+  if (!was) text.now[2] = 'z';
+  const hollow = (l, k) => { l.cards[k].querySelector('svg').innerHTML = `<path class="hollow" d="${L[l.now[k]][1]}"/>`; };
+  const check = () => { const word = Engine.spells(text.now).length > 0; text.el.classList.toggle('word', word); unlock(word); };
+  let n = 0, busy = false; hint = () => {}; unlock(was);
+  await Promise.all([eye, text].flatMap(l => l.cards.map((card, k) => {
+    const own = l.now[k], i = n++, like = [...Engine.GROUPS.find(g => g.includes(own))].filter(c => c !== own);
+    card.querySelector('svg').innerHTML = U(own);
+    return (still.matches ? Promise.resolve() : board(card, own, { through: [...like, own].join('').slice(i % 2) + like[0], spin: 300 + i * 100, pace: 55, slow: 45 })).then(() => on() && l === eye && hollow(l, k));
+  })));
+  if (!on()) return;
+  check();
+  const show = (k, c) => { text.cards[k].querySelector('svg').innerHTML = U(c); };
+  text.cards.forEach((card, k) => {
+    const turn = e => {
+      e.preventDefault(); busy = false; text.now.forEach((c, j) => show(j, c));
+      const g = group(text.now[k]); text.now[k] = g[(g.indexOf(text.now[k]) + 1) % g.length]; show(k, text.now[k]); check();
+      card.setAttribute('aria-label', `Letter ${text.now[k].toUpperCase()}. Tap to change.`);
+    };
+    card.classList.add('try'); card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', `Letter ${text.now[k].toUpperCase()}. Tap to change.`);
+    card.onpointerdown = e => { if (!e.button) turn(e); };
+    card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') turn(e); };
+  });
+  hint = async () => {
+    const k = text.now.findIndex((c, j) => c !== goal[j]); if (busy || open || !on() || k < 0) return; busy = true;
+    const own = text.now[k], like = group(own).filter(c => c !== own);
+    for (const c of [...like, ...like, own]) { if (!busy || !on()) return; show(k, c); await pause(85); }
+    busy = false;
+  };
+  if (!still.matches) for (await pause(1200); on() && !open; await pause(2600)) await hint();
 }
 function intro() {
   const wide = (w, size) => type(w, `calc(var(--w)/${([...w].reduce((t, c) => t + L[c][0] / 5, 0) + (w.length - 1) * .28).toFixed(3)}*${size})`);
@@ -441,6 +456,7 @@ function intro() {
   document.body.classList.add('intro'); document.body.classList.remove('opening');
 }
 $('play').onclick = () => {
+  if (!open) return hint();
   document.body.classList.remove('intro'); document.body.classList.add('opening'); scrollTo(0, 0);
   setTimeout(() => document.body.classList.remove('opening'), 700);
   document.querySelectorAll('#chart .row').forEach(d => [...d.children].forEach((e, k) => e.style.setProperty('--k', k)));
