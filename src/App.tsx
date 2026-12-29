@@ -75,8 +75,8 @@ const games: ProjectItem[] = [
   {
     title: "Eye text",
     thumb: "/thumbs/eyetext.jpg",
-    slug: "/eyetext/",
-    mobileHref: "/eyetext/",
+    slug: "/eyetext-daily/",
+    mobileHref: "/eyetext-daily/",
   },
   {
     title: "Kythe",
