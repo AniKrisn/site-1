@@ -402,6 +402,12 @@ const API = '/eyetext/api', LINK = 'daily';
 const owner = () => { try { return !!localStorage.getItem('eyetext-stats-key'); } catch { return false; } };
 const visit = (owner() ? 'me0000' : '') + Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
 const tell = async (kind, more) => { if (!API) return false; try { return (await fetch(API + '/play', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, visit, link: LINK, device, chart: seed, ...more }) })).ok; } catch { return false; } };
+// Counts visitors without telling them apart: this browser keeps only the last day it opened the game, and says 1 for its first time ever, 2 for its first time today, 0 otherwise.
+const newness = () => {
+  if (!API) return 0;
+  const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+  try { const last = localStorage.getItem('eyetext-last-day'); localStorage.setItem('eyetext-last-day', day); return !last ? 1 : last !== day ? 2 : 0; } catch { return 1; }
+};
 const met = {};
 // Fetched while the start page is up. If they arrive late, the comparison is drawn again.
 async function meet(n) {
@@ -601,7 +607,7 @@ async function boot(old) {
   try {
     const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});
     Engine.load(await (await fetch('words.json')).json()); await type; ready = true; go(seed); show();
-    shownAt = performance.now(); tell('open', { before: Object.keys(mine.done || {}).length }); catchUp();
+    shownAt = performance.now(); tell('open', { before: Object.keys(mine.done || {}).length, ms: newness() }); catchUp();
   }
   catch (e) { if (!ready) intro(); show(); document.querySelector('.how').textContent = 'The word list did not load. Refresh to try again.'; }
 }
