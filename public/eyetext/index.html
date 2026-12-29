@@ -248,7 +248,9 @@ const type = (text, z, mark) => `<span class="t" role="img" aria-label="${text}"
 // A small copy of a chart. The given line is hollow, and a letter that matches the other chart is pale. Lines that spell a word are green in your own.
 const pyramid = (a, other) => {
   const word = Engine.linesOf(slots.map((s, i) => s.set[a[i]]).join(''));
-  return [13, 8, 5.6, 4.2].map((size, n) => `<span class="t" style="--z:calc(var(--w)*${size / 100})">${slots.map((s, k) => {
+  // Letters sit in equal slots, so a narrow letter at one end leaves the line looking off centre. Move each line until what shows is centred.
+  const nudge = n => { const l = slots.flatMap((s, i) => s.line === n ? [L[s.set[a[i]]][0]] : []); return ((l[0] - l[l.length - 1]) / 20).toFixed(3); };
+  return [13, 8, 5.6, 4.2].map((size, n) => `<span class="t" style="--z:calc(var(--w)*${size / 100});position:relative;left:calc(var(--z)*${nudge(n)})">${slots.map((s, k) => {
     if (s.line !== n) return '';
     if (s.set.length < 2) return `<svg viewBox="0 0 5 5"><path class="hollow" d="${L[s.set[0]][1]}"/></svg>`;
     const c = other && other[k] === a[k] ? '#c4c4c4' : !other && word[n - 1] ? '#118a33' : 'currentColor';
