@@ -367,6 +367,35 @@ const crowd = (below, of, caption) => {
   }
   return `<div class="crowd"><svg viewBox="0 0 ${W} ${(y - 2.6).toFixed(1)}" role="img" aria-label="${caption(you)}">${out}</svg><p class="note">${caption(you)}</p></div>`;
 };
+// Where plays are kept and other players come from. Empty in the prototype, which invents a hundred players instead; everyone else gets real ones or none.
+const API = '/eyetext/api', LINK = 'main';
+const visit = Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
+const tell = (kind, more) => { if (!API) return; try { fetch(API + '/play', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, visit, link: LINK, device, chart: seed, ...more }) }).catch(() => {}); } catch {} };
+const met = {};
+// Fetched while the start page is up. If they arrive late, the comparison is drawn again.
+async function meet(n) {
+  if (!API || met[n]) return;
+  const own = (mine.sent || {})[n];
+  try { const got = await fetch(`${API}/chart?n=${n}`); if (!got.ok) return; met[n] = { list: await got.json(), own }; } catch { return; }
+  if (seed === n && $('others') && best()) $('others').innerHTML = compare(best(), solved.top);
+}
+function others() {
+  if (API) {
+    const { list = [], own } = met[seed] || {}, by = new Map(solved.all.map(t => [t.at.slice(0, 6).join(''), t]));
+    return list.flatMap(([letters, n]) => by.has(letters) ? Array(Math.max(0, Math.min(n, 5000) - (own === letters ? 1 : 0))).fill(by.get(letters)) : []);
+  }
+  const usual = 'etaoinshrdlucmfwypvbgkjxz'; let q = seed * 7919 + 11; const chance = () => (q = q * 16807 % 2147483647) / 2147483647;
+  const all = solved.all.map(t => ({ t, w: Math.exp(1.3 * t.at.reduce((n, j, i) => n + (slots[i].set.length > 1 ? 1 - usual.indexOf(slots[i].set[j]) / 25 : 0), 0) + .018 * t.total + .5 * t.at.filter((j, i) => slots[i].set.length > 1 && j === slots[i].start).length) }));
+  const sum = all.reduce((n, x) => n + x.w, 0);
+  return Array.from({ length: 100 }, () => { let x = chance() * sum; for (const a of all) if ((x -= a.w) < 0) return a.t; return all[0].t; });
+}
+// Alone on a chart, you are measured against every chart that was possible. As soon as anyone else has played it, against them.
+const pair = (left, right) => `<div class="duo"><div>${left[0]}<p class="note">${left[1]}</p></div><div>${right[0]}<p class="note">${right[1]}</p></div></div>`;
+const alone = (b, s) => crowd(solved.all.filter(t => t.total < b.total).length, solved.all.length, n => `You beat ${n}% of possible charts`) + pair([pyramid(b.at), 'Your chart'], [pyramid(s.at, b.at), 'The best chart']);
+const ranked = (b, players) => { const n = players.filter(p => p.total < b.total).length, top = players.reduce((m, p) => p.total > m.total ? p : m), mine = b.total > top.total;
+    const said = players.length > 1 ? `You beat ${n} of ${players.length} players` : n ? 'You beat the only other player' : top.total === b.total ? 'You tied with the only other player' : 'The only other player beat you';
+  return crowd(n, players.length, () => said) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : 'Today\'s best']); };
+const compare = (b, s) => { const players = others(); return players.length ? ranked(b, players) : alone(b, s); };
 function results(b) {
   const top = slots[0].set[b.at[0]], s = solved.top, by = {};
   for (const x of b.found) (by[x.w.length] ||= []).push(x);
@@ -376,8 +405,7 @@ function results(b) {
   $('result').innerHTML = `<div class="score">${type(pct(b), 'inherit').replace(' style="--z:inherit"', '')}</div>
     <div class="meter" style="--p:${pct(b)}%"></div><p class="note">out of 100</p>
     <div class="three">${[[b.t.long, `of ${solved.best.long} letters, longest word`], [b.t.count, `of ${solved.best.count} words`], third].map(fig).join('')}</div>
-    ${crowd(solved.all.filter(t => t.total < b.total).length, solved.all.length, n => `You beat ${n}% of possible charts`)}
-    <div class="duo"><div>${pyramid(b.at)}<p class="note">Your chart</p></div><div>${pyramid(s.at, b.at)}<p class="note">The best chart</p></div></div>
+    <div id="others">${compare(b, s)}</div>
     <div class="redbar"></div>
     ${lens.map((n, k) => slide(by[n].sort((x, y) => y.f - x.f), n, k)).join('') || '<p class="note">No words this time</p>'}
     <div class="acts"><button class="go" id="new">Next chart</button><button id="copy">Copy result</button></div>
@@ -401,13 +429,20 @@ function tick() {
   setTimeout(tick, 50);
 }
 function stop() { ends = 0; document.body.classList.remove('playing'); $('next').style.removeProperty('--left'); $('say').setAttribute('aria-live', 'polite'); }
-function lock() { stop(); tries.push(run(at)); stale = false; draw(true); save(); }
+function lock() { stop(); tries.push(run(at)); stale = false; draw(true); report(); save(); }
+// The letters chosen, as positions, and how they did.
+function report() {
+  const b = best(), letters = b.at.slice(0, 6).join('');
+  if (API) (mine.sent ||= {})[seed] = letters;
+  tell('finish', { letters, score: pct(b), words: b.t.count, longest: b.t.long, lines: b.t.third });
+}
 // The working title. Change it here and in <title>.
 const NAME = ['eye', 'text'];
 // On load the letters run through their look-alikes and lock from left to right: EYE, hollow because it is given, and TEZT, black.
 // Play is hollow too, and does nothing until the second line spells a word. Every letter of that line can be tapped, but only the Z leads to a word.
 // Now and then, or when Play is tapped too soon, the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
 let showing = 0, open = false, hint = () => {};
+let shownAt = 0, solvedAt = 0;
 const unlock = on => {
   open = on; $('play').innerHTML = type('play', 'calc(var(--w)*.075)'); if (!on) $('play').querySelectorAll('use').forEach(u => { u.outerHTML = `<path class="hollow" d="${L[u.getAttribute('href').slice(-1)][1]}"/>`; });
   $('play').classList.toggle('locked', !on); $('play').setAttribute('aria-disabled', !on);
@@ -418,7 +453,7 @@ async function alive() {
   const goal = [...NAME[1]], group = c => [...Engine.GROUPS.find(g => g.includes(c))];
   if (!was) text.now[2] = 'z';
   const hollow = (l, k) => { l.cards[k].querySelector('svg').innerHTML = `<path class="hollow" d="${L[l.now[k]][1]}"/>`; };
-  const check = () => { const word = Engine.spells(text.now).length > 0; text.el.classList.toggle('word', word); unlock(word); };
+  const check = () => { const word = Engine.spells(text.now).length > 0; text.el.classList.toggle('word', word); if (word && !solvedAt) tell('solve', { ms: solvedAt = Math.round(performance.now() - shownAt) }); unlock(word); };
   let n = 0, busy = false; hint = () => {}; unlock(was);
   await Promise.all([eye, text].flatMap(l => l.cards.map((card, k) => {
     const own = l.now[k], i = n++, like = [...Engine.GROUPS.find(g => g.includes(own))].filter(c => c !== own);
@@ -455,6 +490,7 @@ function intro() {
 }
 $('play').onclick = () => {
   if (!open) return hint();
+  tell('start');
   document.body.classList.remove('intro'); document.body.classList.add('opening'); scrollTo(0, 0);
   setTimeout(() => document.body.classList.remove('opening'), 700);
   document.querySelectorAll('#chart .row').forEach(d => [...d.children].forEach((e, k) => e.style.setProperty('--k', k)));
@@ -467,6 +503,7 @@ function start(keep) {
   if (keep && keep.key === key() && ready && (!secs() || keep.tries.length)) { at = keep.at; tries = keep.tries.map(run); done = keep.done; }
   drawTop(); draw(); save();
   if (over()) document.body.classList.remove('intro'); else intro();
+  if (ready) meet(seed);
 }
 function flip(i, d) {
   if (over() || slots[i].set.length < 2) return;
@@ -491,7 +528,7 @@ const shareText = b => {
 $('result').onclick = e => {
   const x = e.target, b = best();
   if (x.id === 'new') { const next = seed % RUN + 1; scrollTo(0, 0); go(next); }
-  if (x.id === 'copy') navigator.clipboard.writeText(shareText(b)).then(() => x.textContent = 'Copied', () => x.textContent = 'Copying is blocked here');
+  if (x.id === 'copy') navigator.clipboard.writeText(shareText(b)).then(() => { x.textContent = 'Copied'; tell('copy'); }, () => x.textContent = 'Copying is blocked here');
 };
 
 async function boot(old) {
@@ -501,6 +538,7 @@ async function boot(old) {
   try {
     const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});
     Engine.load(await (await fetch('words.json')).json()); await type; ready = true; go(seed); show();
+    shownAt = performance.now(); tell('open', { before: Object.keys(mine.done || {}).length });
   }
   catch (e) { if (!ready) intro(); show(); document.querySelector('.how').textContent = 'The word list did not load. Refresh to try again.'; }
 }
