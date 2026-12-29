@@ -61,8 +61,7 @@ body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 #name::after{content:"";width:var(--w);height:calc(var(--w)*.05);margin-top:calc(var(--w)*.025);background:var(--red)}
 #name .try{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}#name .try::after{content:"";position:absolute;inset:-8% -14%}
 #name .word{color:#118a33}
-#play.locked{background:var(--bg);box-shadow:inset 0 0 0 4px #000;cursor:default}
-@media (hover:hover){#play:not(.locked):hover{background:#2b2b2b}}
+@media (hover:hover){#play:not(:disabled):hover{background:#2b2b2b}}
 body:not(.intro) #start,.intro .fit,.finished .fit,body:not(.finished) #result{display:none}
 .closing #chart .row svg{animation:appear 1ms both reverse;animation-delay:calc(var(--r)*32ms)}.closing #chart .bar{animation:wipe .3s .05s both reverse ease-in;transform-origin:left}
 .opening #chart .row svg{animation:appear 1ms both;animation-delay:calc(var(--k,0)*22ms + var(--r)*26ms)}
@@ -492,14 +491,11 @@ async function catchUp() {
 // The working title. Change it here and in <title>.
 const NAME = ['eye', 'text'];
 // On load the letters run through their look-alikes and lock from left to right: EYE, hollow because it is given, and TEZT, black.
-// Play is hollow too, and does nothing until the second line spells a word. Every letter of that line can be tapped, but only the Z leads to a word.
-// Now and then, or when Play is tapped too soon, the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
+// Every letter of the second line can be tapped, and changing the Z makes a word. It is there to play with: Play always works, whatever the title says.
+// Now and then the letter that needs changing runs through its look-alikes and comes back. Once solved, it stays solved for the rest of the visit.
 let showing = 0, open = false, hint = () => {};
 let shownAt = 0, solvedAt = 0;
-const unlock = on => {
-  open = on; $('play').innerHTML = type('play', 'calc(var(--w)*.075)'); if (!on) $('play').querySelectorAll('use').forEach(u => { u.outerHTML = `<path class="hollow" d="${L[u.getAttribute('href').slice(-1)][1]}"/>`; });
-  $('play').classList.toggle('locked', !on); $('play').setAttribute('aria-disabled', !on);
-};
+const unlock = on => { open = on; };
 async function alive() {
   const me = ++showing, on = () => me === showing && document.body.classList.contains('intro'), was = open = open || practice() && Object.keys(mine.done || {}).length > 0;
   const [eye, text] = [...$('name').querySelectorAll('.t')].map((el, i) => ({ el, cards: cards(el), now: [...NAME[i]] }));
@@ -541,7 +537,6 @@ function intro() {
   document.body.classList.add('intro'); document.body.classList.remove('opening');
 }
 $('play').onclick = () => {
-  if (!open) return hint();
   tell('start');
   document.body.classList.remove('intro'); document.body.classList.add('opening'); scrollTo(0, 0);
   setTimeout(() => document.body.classList.remove('opening'), 700);
