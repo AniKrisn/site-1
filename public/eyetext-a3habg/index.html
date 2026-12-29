@@ -116,6 +116,7 @@ svg{overflow:visible}
 .belt{will-change:transform;display:flex;width:max-content;padding:2px 0}
 .belt svg{display:block;flex:none;height:var(--z);fill:currentColor}
 .slide.rest{cursor:default;overflow:hidden}.slide.rest .belt{margin:0 auto;transform:none!important}.slide.rest svg{margin-right:calc(var(--z)*-1.48)}.slide.rest svg+svg{display:none}
+#back button{border:0;min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px}#back{margin-top:6px}
 #until{margin-top:16px;font-variant-numeric:tabular-nums}
 .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:52px}
 .acts .go,#until .go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;padding-inline:30px}
@@ -164,13 +165,24 @@ const state = () => ({ seed, key: key(), at, tries: tries.map(t => t.at), done }
 const DAILY = false, DAY_ONE = [2026, 12, 29], AFTER = 500;
 const today = () => { const d = new Date(), day = (y, m, n) => Date.UTC(y, m - 1, n) / 864e5; return Math.max(1, Math.min(499, day(d.getFullYear(), d.getMonth() + 1, d.getDate()) - day(...DAY_ONE) + 1)) + AFTER; };
 const number = () => DAILY ? seed - AFTER : seed;
+// After today's chart, anyone who wants more can keep playing: charts 1 to AFTER, which count for nothing. Ones already played here or on the endless link are skipped.
+const practice = () => DAILY && seed <= AFTER;
+const more = () => {
+  let there = {}; try { there = (JSON.parse(localStorage.getItem('letter-chart-run-1')) || {}).done || {}; } catch {}
+  const fresh = n => !(mine.done || {})[n] && !(mine.skip || {})[n];
+  for (let n = 1; n <= AFTER; n++) if (fresh(n) && !there[n]) return n;
+  for (let n = 1; n <= AFTER; n++) if (fresh(n)) return n;
+  return 1 + Math.floor(Math.random() * AFTER);
+};
 const KEEP = DAILY ? 'eye-text-daily-1' : 'letter-chart-run-1';
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } };
 let mine = kept(), ends = 0;
 const save = () => { mine.now = seed; if (ends && mine.on) mine.on.at = at.slice(); if (tries.length) (mine.done ||= {})[seed] = state(); try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch {} };
 const RUN = 999, inRun = n => n >= 1 && n <= RUN ? n : 0;
-const asked = () => DAILY ? 0 : inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
-const go = n => { seed = n; if (!DAILY && asked() !== n) try { history.replaceState(null, '', '#chart-' + n); } catch {} start((mine.done || {})[n]); };
+// The address says what is on screen: #2026-12-29 for that day's chart, #endless-12 for an endless one. A date always opens today's chart; an endless number opens that chart.
+const asked = () => DAILY ? (n => n >= 1 && n <= AFTER ? n : 0)(+(/^#endless-(\d{1,3})$/.exec(location.hash) || [])[1] || 0) : inRun(+(/^#chart-(\d{1,5})$/.exec(location.hash) || [])[1] || 0);
+const place = n => { const d = new Date(), two = v => String(v).padStart(2, '0'); return !DAILY ? '#chart-' + n : n <= AFTER ? '#endless-' + n : `#${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const go = n => { seed = n; if (location.hash !== place(n)) try { history.replaceState(null, '', place(n)); } catch {} start((mine.done || {})[n]); };
 const best = () => tries.reduce((m, t) => !m || t.total > m.total ? t : m, null);
 const secs = () => +RULE['secs'], limit = () => secs() ? 1 : +RULE['tries-n'];
 const over = () => done || tries.length >= limit();
@@ -414,7 +426,7 @@ function others() {
 const pair = (left, right) => `<div class="duo"><div>${left[0]}<p class="note">${left[1]}</p></div><div>${right[0]}<p class="note">${right[1]}</p></div></div>`;
 const alone = (b, s) => crowd(solved.all.filter(t => t.total < b.total).length, solved.all.length, n => `You beat ${n}% of possible charts`) + pair([pyramid(b.at), 'Your chart'], [pyramid(s.at, b.at), 'The best chart']);
 const ranked = (b, players) => { const n = players.filter(p => p.total < b.total).length, top = players.reduce((m, p) => p.total > m.total ? p : m), mine = b.total > top.total;
-  return crowd(n, players.length, () => `You beat ${Math.floor(100 * n / players.length)}% of players`) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : 'Today\'s best']); };
+  return crowd(n, players.length, () => `You beat ${Math.floor(100 * n / players.length)}% of players`) + pair([pyramid(b.at), 'Your chart'], [pyramid(top.at, b.at), mine ? 'The next best' : practice() ? 'The best so far' : 'Today\'s best']); };
 const compare = (b, s) => { const players = others(); return players.length ? ranked(b, players) : alone(b, s); };
 function results(b) {
   const top = slots[0].set[b.at[0]], s = solved.top, by = {};
@@ -423,12 +435,12 @@ function results(b) {
   const third = o.third === 'lines' ? [b.t.third, ['Neither line is a real word', '1 of 2 lines is a real word', 'Both lines are real words'][b.t.third], twoLines(b.at)] : o.third === 'twice' ? [b.t.third, `of ${solved.best.third} with ${top.toUpperCase()} twice`] : o.third === 'hard' ? [b.t.third, `of ${solved.best.third} for awkward letters`] : [b.t.rareWord || 0, 'rarest word'];
   const fig = ([v, label, drawn]) => `<div>${drawn || type(v, String(v).length > 3 ? `calc(var(--w)/${String(v).length * 4.4})` : 'min(58px,calc(var(--w)/11.5))')}<p class="note">${label}</p></div>`;
   $('result').innerHTML = `<div class="score">${type(pct(b), 'inherit').replace(' style="--z:inherit"', '')}</div>
-    <div class="meter" style="--p:${pct(b)}%"></div><p class="note">out of 100</p>
+    <div class="meter" style="--p:${pct(b)}%"></div><p class="note">${practice() ? 'out of 100, endless' : 'out of 100'}</p>
     <div class="three">${[[b.t.long, `of ${solved.best.long} letters, longest word`], [b.t.count, `of ${solved.best.count} words`], third].map(fig).join('')}</div>
     <div id="others">${compare(b, s)}</div>
     <div class="redbar"></div>
     ${lens.map((n, k) => slide(by[n].sort((x, y) => y.f - x.f), n, k)).join('') || '<p class="note">No words this time</p>'}
-    <div class="acts">${DAILY ? '<button class="go" id="copy">Copy result</button>' : '<button class="go" id="new">Next chart</button><button id="copy">Copy result</button>'}</div>${DAILY ? '<p class="note" id="until"></p>' : ''}
+    <div class="acts">${practice() ? '<button class="go" id="keep">Next chart</button><button id="copy">Copy result</button>' : DAILY ? '<button class="go" id="copy">Copy result</button><button id="keep">Keep playing</button>' : '<button class="go" id="new">Next chart</button><button id="copy">Copy result</button>'}</div>${practice() ? '<p class="note" id="back"><button id="today">Back to today\u2019s chart</button></p>' : DAILY ? '<p class="note" id="until"></p>' : ''}
     <p class="entry" style="margin-top:36px">${$('entry').innerHTML.replace(' id="london"', '')}</p>`;
   [...$('result').children].forEach((el, i) => el.style.setProperty('--n', i));
 }
@@ -485,7 +497,7 @@ const unlock = on => {
   $('play').classList.toggle('locked', !on); $('play').setAttribute('aria-disabled', !on);
 };
 async function alive() {
-  const me = ++showing, on = () => me === showing && document.body.classList.contains('intro'), was = open;
+  const me = ++showing, on = () => me === showing && document.body.classList.contains('intro'), was = open = open || practice() && Object.keys(mine.done || {}).length > 0;
   const [eye, text] = [...$('name').querySelectorAll('.t')].map((el, i) => ({ el, cards: cards(el), now: [...NAME[i]] }));
   const goal = [...NAME[1]], group = c => [...Engine.GROUPS.find(g => g.includes(c))];
   if (!was) text.now[2] = 'z';
@@ -555,34 +567,38 @@ const HOME = 'https://anikrisn.com/eyetext-a3habg/';
 const boxes = (v, of) => '■'.repeat(Math.max(v ? 1 : 0, v < of ? Math.min(4, Math.round(5 * v / of)) : 5)).padEnd(5, '□');
 const shareText = b => {
   const goal = solved.top, lines = Engine.linesOf(slots.map((s, i) => s.set[b.at[i]]).join(''));
-  return [`Eye-chart #${number()}: ${pct(b)}/100`, '',
+  return [`${practice() ? `Endless eye-chart #${seed}` : `Eye-chart #${number()}`}: ${pct(b)}/100`, '',
     `${boxes(b.t.count, goal.count)} ${b.t.count} ${b.t.count === 1 ? 'word' : 'words'}`,
     `${boxes(b.t.long, goal.long)} ${b.t.long} letters`,
     // One box for each line, in order.
-    `${lines.map(w => w ? '■' : '□').join('')} ${b.t.third} of ${solved.best.third} ${solved.best.third === 1 ? 'line' : 'lines'}`, '', DAILY ? HOME : `${HOME}#chart-${seed}`].join('\n');
+    `${lines.map(w => w ? '■' : '□').join('')} ${b.t.third} of ${solved.best.third} ${solved.best.third === 1 ? 'line' : 'lines'}`, '', DAILY && !practice() ? HOME : HOME + place(seed)].join('\n');
 };
 $('result').onclick = e => {
   const x = e.target, b = best();
-  if (x.id === 'new') { const next = DAILY ? today() : seed % RUN + 1; scrollTo(0, 0); go(next); }
+  if (x.id === 'new') { scrollTo(0, 0); go(seed % RUN + 1); }
+  if (x.id === 'keep') { scrollTo(0, 0); go(more()); }
+  if (x.id === 'today') { scrollTo(0, 0); go(today()); }
   if (x.id === 'copy') navigator.clipboard.writeText(shareText(b)).then(() => { x.textContent = 'Copied'; tell('copy'); }, () => x.textContent = 'Copying is blocked here');
 };
 
 // Counts down to midnight where the player is. When the day has turned, it offers the new chart.
 function until() {
   const box = $('until'); if (!box) return;
-  if (today() !== seed) { if (!$('new')) { box.innerHTML = '<button class="go" id="new">Play today\u2019s chart</button>'; $('copy').className = ''; } return; }
+  if (today() !== seed) { if (!$('today')) { box.innerHTML = '<button class="go" id="today">Play today\u2019s chart</button>'; $('copy').className = ''; } return; }
   const now = new Date(), left = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000)), two = n => String(n).padStart(2, '0');
   box.textContent = `Next chart in ${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
 }
 if (DAILY) {
   setInterval(until, 1000);
   // A start page left open overnight moves on to the new day.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ready && !ends && !best() && today() !== seed) go(today()); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ready && !ends && !best() && !practice() && today() !== seed) go(today()); });
 }
 async function boot(old) {
   if (!$('london').firstElementChild) $('london').outerHTML = `<span class="t" id="london" role="img" aria-label="London" style="--z:.72em"><svg viewBox="0 0 33.83 5" style="width:calc(var(--z)*6.766)"><path stroke="none" d="M24.98 5.08Q24.4 5.08 23.93 4.89Q23.45 4.7 23.11 4.36Q22.76 4.01 22.58 3.53Q22.39 3.06 22.39 2.49Q22.39 1.92 22.58 1.45Q22.77 0.98 23.11 0.64Q23.45 0.3 23.93 0.11Q24.4 -0.08 24.98 -0.08Q25.55 -0.08 26.03 0.11Q26.5 0.3 26.85 0.64Q27.19 0.98 27.38 1.45Q27.57 1.92 27.57 2.49Q27.57 3.06 27.38 3.53Q27.19 4.01 26.85 4.36Q26.5 4.7 26.03 4.89Q25.55 5.08 24.98 5.08ZM7.3 5.08Q6.73 5.08 6.25 4.89Q5.78 4.7 5.43 4.36Q5.08 4.01 4.9 3.53Q4.71 3.06 4.71 2.49Q4.71 1.92 4.9 1.45Q5.09 0.98 5.43 0.64Q5.78 0.3 6.25 0.11Q6.73 -0.08 7.3 -0.08Q7.87 -0.08 8.35 0.11Q8.82 0.3 9.17 0.64Q9.51 0.98 9.7 1.45Q9.89 1.92 9.89 2.49Q9.89 3.06 9.7 3.53Q9.52 4.01 9.17 4.36Q8.82 4.7 8.35 4.89Q7.88 5.08 7.3 5.08ZM16.75 5V4.41H17.49V0.59H16.75V0H19.19Q19.96 0 20.55 0.32Q21.14 0.63 21.46 1.2Q21.79 1.76 21.79 2.49Q21.79 3.23 21.46 3.79Q21.14 4.36 20.55 4.68Q19.96 5 19.19 5ZM24.98 4.44Q25.54 4.44 25.97 4.19Q26.4 3.94 26.64 3.5Q26.88 3.06 26.88 2.49Q26.88 1.91 26.64 1.48Q26.4 1.04 25.97 0.8Q25.54 0.56 24.98 0.56Q24.41 0.56 23.99 0.8Q23.56 1.04 23.32 1.48Q23.08 1.91 23.08 2.49Q23.08 3.06 23.32 3.5Q23.56 3.94 23.99 4.19Q24.41 4.44 24.98 4.44ZM7.3 4.44Q7.86 4.44 8.29 4.19Q8.72 3.94 8.96 3.5Q9.2 3.06 9.2 2.49Q9.2 1.91 8.96 1.48Q8.72 1.04 8.29 0.8Q7.86 0.56 7.3 0.56Q6.74 0.56 6.31 0.8Q5.88 1.04 5.64 1.48Q5.4 1.91 5.4 2.49Q5.4 3.06 5.64 3.5Q5.88 3.94 6.31 4.19Q6.74 4.44 7.3 4.44ZM32.26 5 29.55 0.71H29.52V4.41H30.26V5H28.17V4.41H28.91V0.59H28.17V0H29.85L32.45 4.11H32.48V0.59H31.73V0H33.83V0.59H33.09V5ZM14.58 5 11.87 0.71H11.84V4.41H12.58V5H10.49V4.41H11.23V0.59H10.49V0H12.17L14.77 4.11H14.8V0.59H14.06V0H16.15V0.59H15.41V5ZM18.8 0.59H18.14V4.41H19.19Q19.76 4.41 20.19 4.16Q20.62 3.92 20.86 3.49Q21.1 3.05 21.1 2.49Q21.1 1.92 20.86 1.5Q20.62 1.07 20.19 0.83Q19.76 0.59 19.19 0.59H18.8ZM0 0.59V0H2.17V0.59H1.39V4.41H3.46V3.32H4.11V5H0V4.41H0.74V0.59Z"/></svg></span>`; // Hepta Slab Medium, to sit with the text around it
   if (old && old.tries && old.tries.length) (mine.done ||= {})[old.seed] ||= old;
-  seed = DAILY ? today() : asked() || inRun(old && old.seed) || inRun(mine.now) || 1;
+  seed = DAILY ? asked() || today() : asked() || inRun(old && old.seed) || inRun(mine.now) || 1;
+  // An endless round left behind for another chart is over: that chart is not offered again.
+  if (DAILY && mine.on && mine.on.seed <= AFTER && mine.on.seed !== seed) { (mine.skip ||= {})[mine.on.seed] = 1; delete mine.on; }
   const show = () => document.body.classList.remove('loading');
   try {
     const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});
