@@ -441,11 +441,16 @@ $('read').onclick = () => {
   tries.push(run(at)); stale = false; draw(true); save();
 };
 $('next').onclick = () => { done = true; draw(); save(); };
-const boxes = (v, of, n = 5) => '■'.repeat(Math.max(v ? 1 : 0, Math.min(v < of ? n - 1 : n, Math.round(n * v / of)))).padEnd(n, '□');
-const shareText = b => [`Eye chart ${seed}: ${pct(b)}/100`, '',
-  `${boxes(b.t.count, solved.best.count)} ${b.t.count} words`,
-  `${boxes(b.t.long, solved.best.long)} longest has ${b.t.long} letters`,
-  `${boxes(b.t.third, solved.best.third)} ${b.t.third} of ${solved.best.third} ${b.t.third === 1 ? 'lines is a real word' : 'lines are real words'}`].join('\n');
+// Five boxes, measured against the best chart's own figure, so that a perfect score fills every box.
+const boxes = (v, of) => '■'.repeat(Math.max(v ? 1 : 0, v < of ? Math.min(4, Math.round(5 * v / of)) : 5)).padEnd(5, '□');
+const shareText = b => {
+  const goal = solved.top, lines = Engine.linesOf(slots.map((s, i) => s.set[b.at[i]]).join(''));
+  return [`Eye chart ${seed}: ${pct(b)}/100`, '',
+    `${boxes(b.t.count, goal.count)} ${b.t.count} words`,
+    `${boxes(b.t.long, goal.long)} longest has ${b.t.long} letters`,
+    // One box for each line, in order.
+    `${lines.map(w => w ? '■' : '□').join('')} ${b.t.third} of ${solved.best.third} ${b.t.third === 1 ? 'lines is a real word' : 'lines are real words'}`].join('\n');
+};
 $('result').onclick = e => {
   const x = e.target, b = best();
   if (x.id === 'new') { const next = seed % RUN + 1; scrollTo(0, 0); go(next); }
