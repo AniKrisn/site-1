@@ -46,10 +46,10 @@ body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 .row{transition:opacity .4s}.row.dim{opacity:.32}
 .row.word .cell svg{animation:appear 1ms both;animation-delay:var(--d)}
 .bar{position:absolute;border:0;min-height:0;padding:0;font-weight:700;font-size:clamp(14px,calc(19*var(--u)),20px);line-height:1;display:grid;place-items:center}
-.bar::after{content:"";position:absolute;inset:-12px 0}
 #read{background:linear-gradient(var(--green),var(--green)) right/var(--left,100%) 100% no-repeat #dcefd9;color:#000;left:0;width:100%;top:calc(793*var(--u));height:max(24px,calc(34*var(--u)))}
 #next{background:linear-gradient(var(--red),var(--red)) left/var(--left,100%) 100% no-repeat #f3d9d8;left:calc(45*var(--u));width:calc(360*var(--u));top:calc(1172*var(--u));height:max(24px,calc(38*var(--u)))}
-.bar:disabled{cursor:default}
+/* The bars only show the time. A round always lasts its full ten seconds. */
+.bar{pointer-events:none}
 #say{position:sticky;bottom:0;background:var(--bg);min-height:52px;padding:4px 16px;text-align:center;font-size:15px;max-width:560px;margin:0 auto}
 #say b{font-size:20px}#say .clock{font-size:34px;line-height:1.2}
 </style>
@@ -72,8 +72,8 @@ body:not(.intro) #start,.intro .fit,.finished .fit,body:not(.finished) #result{d
 </section>
 <div class="fit"><div class="stage">
   <main id="chart" aria-label="Eye chart">
-    <button class="bar" id="read" aria-label="Green bar: read the chart" disabled></button>
-    <button class="bar" id="next" aria-label="Red bar"></button>
+    <div class="bar" id="read" aria-hidden="true"></div>
+    <div class="bar" id="next" aria-hidden="true"></div>
   </main>
   <div id="say" aria-live="polite"></div>
 </div></div>
@@ -237,8 +237,7 @@ function run(a) {
 }
 function draw(fresh) {
   const t = tries[tries.length - 1], b = best(), left = limit() - tries.length, end = over();
-  $('read').disabled = !ready || end; if (end && secs()) $('read').style.setProperty('--left', '0%');
-  $('next').disabled = end || !tries.length; $('next').setAttribute('aria-label', 'Red bar' + (end || !tries.length ? '' : ': stop here'));
+  if (end && secs()) $('read').style.setProperty('--left', '0%');
   drawLines(fresh);
   $('result').hidden = !t || !end;
   if (!t) { $('say').textContent = ''; return; }
@@ -444,12 +443,6 @@ function flip(i, d) {
 }
 $('chart').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b) flip(+b.dataset.i, 1); });
 $('chart').addEventListener('keydown', e => { const b = e.target.closest('.slot'); if (b && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); flip(+b.dataset.i, e.key === 'ArrowUp' ? 1 : -1); } });
-$('read').onclick = () => {
-  if (secs()) { if (ends) lock(); else wind(); return; }
-  if (tries.some(t => t.at.join() === at.join())) { $('say').textContent = 'You already read that one. Change a letter first.'; return; }
-  tries.push(run(at)); stale = false; draw(true); save();
-};
-$('next').onclick = () => { done = true; draw(); save(); };
 // Five boxes, measured against the best chart's own figure, so that a perfect score fills every box.
 const boxes = (v, of) => '■'.repeat(Math.max(v ? 1 : 0, v < of ? Math.min(4, Math.round(5 * v / of)) : 5)).padEnd(5, '□');
 const shareText = b => {
