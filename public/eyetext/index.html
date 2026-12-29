@@ -387,7 +387,7 @@ addEventListener('scroll', glance, { passive: true }); addEventListener('resize'
 // Where plays are kept and other players come from. Empty in the prototype, which invents a hundred players instead; everyone else gets real ones or none.
 const API = '/eyetext/api', LINK = 'main';
 const visit = Math.random().toString(36).slice(2, 12).padEnd(10, '0'), device = matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer';
-const tell = (kind, more) => { if (!API) return; try { fetch(API + '/play', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, visit, link: LINK, device, chart: seed, ...more }) }).catch(() => {}); } catch {} };
+const tell = async (kind, more) => { if (!API) return false; try { return (await fetch(API + '/play', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, visit, link: LINK, device, chart: seed, ...more }) })).ok; } catch { return false; } };
 const met = {};
 // Fetched while the start page is up. If they arrive late, the comparison is drawn again.
 async function meet(n) {
@@ -456,9 +456,19 @@ function stop() { ends = 0; document.body.classList.remove('playing'); $('next')
 function lock(fresh = true) { stop(); delete mine.on; tries.push(run(at)); stale = false; draw(fresh); report(); save(); }
 // The letters chosen, as positions, and how they did.
 function report() {
-  const b = best(), letters = b.at.slice(0, 6).join('');
-  if (API) (mine.sent ||= {})[seed] = letters;
-  tell('finish', { letters, score: pct(b), words: b.t.count, longest: b.t.long, lines: b.t.third });
+  const b = best(), n = seed, letters = b.at.slice(0, 6).join('');
+  if (API) (mine.sent ||= {})[n] = letters;
+  tell('finish', { letters, score: pct(b), words: b.t.count, longest: b.t.long, lines: b.t.third }).then(ok => { if (ok) { (mine.got ||= {})[n] = 1; save(); } });
+}
+// Results that never reached the database, because it was not there yet or the connection dropped, are sent the next time the game is opened.
+async function catchUp() {
+  if (!API) return;
+  for (const [n, d] of Object.entries(mine.done || {})) {
+    if ((mine.got || {})[n] || !d.tries || !d.tries.length) continue;
+    const sl = Engine.chart(+n, o), S = Engine.solve(sl, o, +n), a = d.tries[0], letters = a.slice(0, 6).join(''), t = S.all.find(t => t.at.slice(0, 6).join('') === letters); if (!t) continue;
+    if (!await tell('finish', { chart: +n, letters, score: Math.floor(100 * t.total / S.top.total), words: t.count, longest: t.long, lines: t.third })) return;
+    (mine.sent ||= {})[n] = letters; (mine.got ||= {})[n] = 1; save();
+  }
 }
 // The working title. Change it here and in <title>.
 const NAME = ['eye', 'text'];
@@ -574,7 +584,7 @@ async function boot(old) {
   try {
     const type = Promise.all([400, 700].map(w => document.fonts.load(w + ' 16px Solway'))).catch(() => {});
     Engine.load(await (await fetch('words.json')).json()); await type; ready = true; go(seed); show();
-    shownAt = performance.now(); tell('open', { before: Object.keys(mine.done || {}).length });
+    shownAt = performance.now(); tell('open', { before: Object.keys(mine.done || {}).length }); catchUp();
   }
   catch (e) { if (!ready) intro(); show(); document.querySelector('.how').textContent = 'The word list did not load. Refresh to try again.'; }
 }
