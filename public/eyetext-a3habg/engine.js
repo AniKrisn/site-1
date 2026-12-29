@@ -64,8 +64,10 @@ const Engine = (() => {
   }
   const score = (slots, at, o) => tally(find(slots, at, o), slots.map((s, i) => s.set[at[i]]).join(''), o);
   const share = (a, b) => b ? Math.min(100, Math.round(100 * a / b)) : 0;
+  // Longest word and number of words are worth up to 100 each, the two word-lines up to 80 together.
+  const LINES = .8;
   function points(t, best) {
-    const p = [share(t.long, best.long), share(t.count, best.count), share(t.third, best.third)];
+    const p = [share(t.long, best.long), share(t.count, best.count), Math.round(share(t.third, best.third) * LINES)];
     return { p, total: p[0] + p[1] + p[2] };
   }
   // Looks at every chart when there are few enough, otherwise climbs from many random starts.
