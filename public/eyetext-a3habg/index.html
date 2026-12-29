@@ -270,6 +270,7 @@ const slide = (found, n, k) => {
 const THROW = 1.7, STACK = .6, TOP = 14000, COAST = 1.3;
 let slides = [], sliding = 0, last = 0;
 function runSlides() {
+  const was = new Map(slides.map(m => [m.el, m]));
   slides = [...document.querySelectorAll('.slide')].map(el => {
     el.classList.remove('rest'); el.tabIndex = 0;
     const size = z => el.style.setProperty('--z', z + 'px'), full = +(el.dataset.z ||= parseFloat(el.style.getPropertyValue('--z'))), room = el.clientWidth - 32;
@@ -282,6 +283,8 @@ function runSlides() {
     const drift = still.matches ? 0 : 16 + z * .75;
     const m = { el, belt: el.firstElementChild, loop, x: 0, v: 0, drift, dir: +el.dataset.dir, hover: false, grab: null };
     m.v = m.dir * drift;
+    // Measured again after a turn of the phone: carry on from the same word, at the same speed.
+    const old = was.get(el); if (old) { m.x = old.x / old.loop * loop; m.v = old.v; m.dir = old.dir; }
     el.onpointerenter = e => { if (e.pointerType === 'mouse') m.hover = true; };
     el.onpointerleave = () => { m.hover = false; };
     el.onpointerdown = e => { if (e.button) return; el.setPointerCapture(e.pointerId); m.grab = { x: e.clientX, before: m.v, trail: [[e.timeStamp, e.clientX]] }; m.v = 0; };
@@ -321,8 +324,9 @@ const twoLines = at => {
   return `<div class="two">${[text.slice(1, 3), text.slice(3, 6)].map((w, i) => `<div style="color:${word[i] ? '#118a33' : '#b5b5b5'}">${type(w, 'calc(var(--h)*.44)')}</div>`).join('')}</div>`;
 };
 // 100 only for a chart that scores as well as the best one.
-let fit = 0;
-addEventListener('resize', () => { clearTimeout(fit); fit = setTimeout(() => { if (document.body.classList.contains('finished')) runSlides(); }, 120); });
+// Only a change of width matters. Phones also report a resize whenever scrolling hides or shows the address bar.
+let fit = 0, wide = innerWidth;
+addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; clearTimeout(fit); fit = setTimeout(() => { if (document.body.classList.contains('finished')) runSlides(); }, 120); });
 const pct = b => Math.floor(100 * b.total / solved.top.total);
 // When the round ends the chart holds for a moment, folds away line by line, and the result turns over in its place, card by card.
 let due = 0;
