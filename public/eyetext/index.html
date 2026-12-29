@@ -41,7 +41,7 @@ body,button,input,select,summary{font-family:Solway,Rockwell,Georgia,serif}
 .bar{position:absolute;border:0;min-height:0;padding:0;font-weight:700;font-size:clamp(14px,calc(19*var(--u)),20px);line-height:1;display:grid;place-items:center}
 .bar::after{content:"";position:absolute;inset:-12px 0}
 #read{background:linear-gradient(var(--green),var(--green)) right/var(--left,100%) 100% no-repeat #dcefd9;color:#000;left:0;width:100%;top:calc(793*var(--u));height:max(24px,calc(34*var(--u)))}
-#next{background:linear-gradient(var(--red),var(--red)) left/var(--left,100%) 100% no-repeat #f3d9d8;left:calc(39*var(--u));width:calc(360*var(--u));top:calc(1172*var(--u));height:max(24px,calc(38*var(--u)))}
+#next{background:linear-gradient(var(--red),var(--red)) left/var(--left,100%) 100% no-repeat #f3d9d8;left:calc(45*var(--u));width:calc(360*var(--u));top:calc(1172*var(--u));height:max(24px,calc(38*var(--u)))}
 .bar:disabled{cursor:default}
 #say{position:sticky;bottom:0;background:var(--bg);min-height:52px;padding:4px 16px;text-align:center;font-size:15px;max-width:560px;margin:0 auto}
 #say b{font-size:20px}#say .clock{font-size:34px;line-height:1.2}
@@ -136,7 +136,7 @@ async function board(card, own, { count = false, through = '', delay = 0, spin =
 }
 const glyph = c => `<svg viewBox="0 0 5 5" aria-hidden="true"><path stroke="none" d="${L[c][1]}"/></svg>`;
 // The chart itself: letters, left edge, width, top and letter size, in units of a 450-wide chart.
-const ROWS = [['E',92,258,46,258],['FP',45,351,365,130],['TOZ',7,427,560,91],['LPED',18,417,694,67],['PECFD',17,417,872,51],['EDFCZP',15,421,960,41],['FELOPZD',34,386,1038,35],['DEFPOTEC',55,353,1132,28],['LEFODPCT',47,364,1249,21],['FDPLTCEO',81,299,1326,18],['PEZOLCFTD',89,286,1403,14]];
+const ROWS = [['E',96,258,46,258],['FP',49.5,351,365,130],['TOZ',11.5,427,560,91],['LPED',16.5,417,694,67],['PECFD',16.5,417,872,51],['EDFCZP',14.5,421,960,41],['FELOPZD',32,386,1038,35],['DEFPOTEC',48.5,353,1132,28],['LEFODPCT',43,364,1249,21],['FDPLTCEO',75.5,299,1326,18],['PEZOLCFTD',82,286,1403,14]];
 // What a line shows when no word of its length was found: that many letters.
 const EMPTY = { 5: 'pecfd', 6: 'edfczp', 7: 'felopzd', 8: 'defpotec', 9: 'lefodpcte', 10: 'fdpltceozp', 11: 'pezolcftdfl' };
 // The rules of the game. Change them here to test other versions.
