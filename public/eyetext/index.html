@@ -574,7 +574,7 @@ function flip(i, d) {
 $('chart').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b) flip(+b.dataset.i, 1); });
 $('chart').addEventListener('keydown', e => { const b = e.target.closest('.slot'); if (b && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); flip(+b.dataset.i, e.key === 'ArrowUp' ? 1 : -1); } });
 // Where a shared result sends people: the same chart.
-const HOME = 'https://anikrisn.com/eyetext-taps/';
+const HOME = 'https://anikrisn.com/eyetext/';
 // Five boxes, measured against the best chart's own figure, so that a perfect score fills every box.
 const boxes = (v, of) => '■'.repeat(Math.max(v ? 1 : 0, v < of ? Math.min(4, Math.round(5 * v / of)) : 5)).padEnd(5, '□');
 const shareText = b => {

@@ -1,6 +1,6 @@
-# Eye Text is one game now, the daily one. Browsers carry the part after # across, so /eyetext/#chart-42 still opens chart 42.
-# /eyetext/stats/ and /eyetext/api/ stay where they are.
-/eyetext /eyetext-daily/ 302
-/eyetext/ /eyetext-daily/ 302
+# Eye Text with eight taps is at /eyetext/. Browsers carry the part after # across, so /eyetext-taps/#endless-42 still opens that chart.
+# The earlier ten-second game stays at /eyetext-daily/, and the old 24-hour link goes there.
+/eyetext-taps /eyetext/ 302
+/eyetext-taps/ /eyetext/ 302
 /eyetext-a3habg /eyetext-daily/ 302
 /eyetext-a3habg/ /eyetext-daily/ 302
