@@ -1,6 +1,9 @@
-# Eye Text with eight taps is at /eyetext/. Browsers carry the part after # across, so /eyetext-taps/#endless-42 still opens that chart.
-# The earlier ten-second game stays at /eyetext-daily/, and the old 24-hour link goes there.
-/eyetext-taps /eyetext/ 302
-/eyetext-taps/ /eyetext/ 302
-/eyetext-a3habg /eyetext-daily/ 302
-/eyetext-a3habg/ /eyetext-daily/ 302
+# Eye Text has its own home and repo now. Browsers carry the part after # across, so old links to a chart still open that chart.
+/eyetext https://eyetext.app/ 302
+/eyetext/* https://eyetext.app/:splat 302
+/eyetext-daily https://eyetext.app/ 302
+/eyetext-daily/* https://eyetext.app/ 302
+/eyetext-taps https://eyetext.app/ 302
+/eyetext-taps/* https://eyetext.app/ 302
+/eyetext-a3habg https://eyetext.app/ 302
+/eyetext-a3habg/* https://eyetext.app/ 302
