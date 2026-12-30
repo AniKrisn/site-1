@@ -19,10 +19,9 @@ function Specificity() {
             5. There is demand to experience, collect, create and share
             increasingly specific ideas.
           </p>
-          <p>6. Specific ideas are produced by specific world models.</p>
+          <p>6. Specific ideas are produced by specific perspectives.</p>
           <p>
-            7. There is demand to produce increasingly specific world models
-            (both natural and artificial).
+            7. There is demand to produce increasingly specific perspectives.
           </p>
         </article>
         <Sponge />
